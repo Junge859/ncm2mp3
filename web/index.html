@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NCM → MP3 · 极速本地转换</title>
+<style>
+  :root{
+    --bg:#f7f8fb; --bg2:#ffffff; --fg:#12141a; --muted:#6b7280; --line:#e6e8ef;
+    --accent:#5b5bd6; --accent2:#7c5cff; --ok:#1a9e6b; --err:#d0453b; --warn:#b7791f;
+    --shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px rgba(16,24,40,.06);
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e1014; --bg2:#161922; --fg:#eceef5; --muted:#9aa2b1; --line:#252a36;
+      --accent:#8b8bff; --accent2:#a78bfa; --ok:#3ddc97; --err:#ff6b61; --warn:#e3b341;
+      --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--fg)}
+  body{
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  .wrap{max-width:920px;margin:0 auto;padding:48px 22px 80px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:26px;flex-wrap:wrap}
+  h1{font-size:26px;margin:0;letter-spacing:-.02em;font-weight:650}
+  h1 .arrow{color:var(--accent);font-weight:500;margin:0 2px}
+  .sub{color:var(--muted);font-size:13.5px;margin-top:4px}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);
+    border:1px solid var(--line);border-radius:999px;padding:5px 10px;background:var(--bg2)}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+
+  .drop{
+    display:block;
+    position:relative;border:1.5px dashed var(--line);border-radius:var(--radius);background:var(--bg2);
+    padding:38px 24px;text-align:center;cursor:pointer;transition:.18s border-color,.18s background,.18s transform;
+    box-shadow:var(--shadow);
+  }
+  .drop:hover{border-color:var(--accent)}
+  .drop.drag{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--bg2));transform:scale(.997)}
+  .drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+  .drop .icon{width:38px;height:38px;margin:0 auto 10px;color:var(--accent)}
+  .drop b{display:block;font-weight:600;font-size:15px}
+  .drop span{color:var(--muted);font-size:13px;display:block;margin-top:6px}
+
+  .bar{display:flex;align-items:center;gap:10px;margin:22px 2px 10px;flex-wrap:wrap}
+  .stat{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .stat b{color:var(--fg);font-weight:600}
+  .spacer{flex:1}
+  button{
+    font:inherit;font-size:13px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);
+    color:var(--fg);padding:7px 13px;cursor:pointer;transition:.15s;
+  }
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  button.primary{background:linear-gradient(180deg,var(--accent2),var(--accent));border:none;color:#fff;font-weight:600}
+  button.primary:hover{filter:brightness(1.06);color:#fff}
+  button:disabled{opacity:.45;cursor:default}
+
+  ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+  li{
+    background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;
+    display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;
+    animation:in .18s ease-out;
+  }
+  @keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .badge{
+    font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+    padding:4px 7px;border-radius:6px;background:color-mix(in srgb,var(--accent) 12%,transparent);
+    color:var(--accent);min-width:44px;text-align:center;
+  }
+  .meta{min-width:0}
+  .name{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .path{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+  .prog{height:3px;border-radius:99px;background:var(--line);margin-top:9px;overflow:hidden}
+  .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .18s;opacity:.9}
+  .right{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .right a,.right button.dl{color:var(--accent);text-decoration:none;font-weight:600;border:1px solid var(--line);
+    padding:5px 10px;border-radius:8px;transition:.15s;background:none;font-size:12px;cursor:pointer}
+  .right a:hover,.right button.dl:hover{background:var(--accent);color:#fff;border-color:transparent}
+  .right button.dl:disabled{opacity:.55;cursor:default}
+  .right .saved{color:var(--ok);font-weight:600}
+  .status{font-size:12px;color:var(--muted)}
+  .status.err{color:var(--err)}
+  .status.ok{color:var(--ok)}
+  footer{margin-top:26px;color:var(--muted);font-size:12px;text-align:center;line-height:1.8}
+  kbd{font:inherit;font-size:11px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>NCM <span class="arrow">→</span> MP3</h1>
+      <div class="sub">网易云音乐解密 · 纯本地 · 零上传 · 流式处理</div>
+    </div>
+    <span class="pill"><span class="dot"></span> 不上传任何文件</span>
+  </header>
+
+  <label class="drop" id="drop">
+    <input type="file" id="pick" multiple accept=".ncm,application/octet-stream">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+    </svg>
+    <b>拖入 .ncm 文件，或点击选择</b>
+    <span>支持批量 · 自动写入封面与标签 · 峰值内存 ≈ 单个文件大小</span>
+  </label>
+
+  <div class="bar">
+    <span class="stat">文件 <b id="s-count">0</b></span>
+    <span class="stat">总大小 <b id="s-size">0 MB</b></span>
+    <span class="stat">速度 <b id="s-speed">—</b></span>
+    <span class="stat">用时 <b id="s-time">0.0 s</b></span>
+    <span class="spacer"></span>
+    <button id="all" disabled>全部下载</button>
+    <button id="clear" disabled>清空</button>
+  </div>
+
+  <ul id="list"></ul>
+
+  <footer>
+    解密在 Web Worker 中流式完成：读入 2 MB → 异或 → 立即释放，内存不随批量累积。<br>
+    输出为原始 MP3 / FLAC 音轨，附带标题、艺术家、专辑与内嵌封面。
+  </footer>
+</div>
+
+<!-- ===================== Worker 核心（与本项目 C 实现同算法） ===================== -->
+<script id="worker-src" type="text/js-worker">
+/* BEGIN CORE */
+'use strict';
+
+/* ---------- AES-128 ECB 解密（仅密钥/元数据，几十 KB） ---------- */
+const SBOX = Uint8Array.from([
+  0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,
+  0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0,
+  0xb7,0xfd,0x93,0x26,0x36,0x3f,0xf7,0xcc,0x34,0xa5,0xe5,0xf1,0x71,0xd8,0x31,0x15,
+  0x04,0xc7,0x23,0xc3,0x18,0x96,0x05,0x9a,0x07,0x12,0x80,0xe2,0xeb,0x27,0xb2,0x75,
+  0x09,0x83,0x2c,0x1a,0x1b,0x6e,0x5a,0xa0,0x52,0x3b,0xd6,0xb3,0x29,0xe3,0x2f,0x84,
+  0x53,0xd1,0x00,0xed,0x20,0xfc,0xb1,0x5b,0x6a,0xcb,0xbe,0x39,0x4a,0x4c,0x58,0xcf,
+  0xd0,0xef,0xaa,0xfb,0x43,0x4d,0x33,0x85,0x45,0xf9,0x02,0x7f,0x50,0x3c,0x9f,0xa8,
+  0x51,0xa3,0x40,0x8f,0x92,0x9d,0x38,0xf5,0xbc,0xb6,0xda,0x21,0x10,0xff,0xf3,0xd2,
+  0xcd,0x0c,0x13,0xec,0x5f,0x97,0x44,0x17,0xc4,0xa7,0x7e,0x3d,0x64,0x5d,0x19,0x73,
+  0x60,0x81,0x4f,0xdc,0x22,0x2a,0x90,0x88,0x46,0xee,0xb8,0x14,0xde,0x5e,0x0b,0xdb,
+  0xe0,0x32,0x3a,0x0a,0x49,0x06,0x24,0x5c,0xc2,0xd3,0xac,0x62,0x91,0x95,0xe4,0x79,
+  0xe7,0xc8,0x37,0x6d,0x8d,0xd5,0x4e,0xa9,0x6c,0x56,0xf4,0xea,0x65,0x7a,0xae,0x08,
+  0xba,0x78,0x25,0x2e,0x1c,0xa6,0xb4,0xc6,0xe8,0xdd,0x74,0x1f,0x4b,0xbd,0x8b,0x8a,
+  0x70,0x3e,0xb5,0x66,0x48,0x03,0xf6,0x0e,0x61,0x35,0x57,0xb9,0x86,0xc1,0x1d,0x9e,
+  0xe1,0xf8,0x98,0x11,0x69,0xd9,0x8e,0x94,0x9b,0x1e,0x87,0xe9,0xce,0x55,0x28,0xdf,
+  0x8c,0xa1,0x89,0x0d,0xbf,0xe6,0x42,0x68,0x41,0x99,0x2d,0x0f,0xb0,0x54,0xbb,0x16,
+]);
+const INV_SBOX = new Uint8Array(256);
+for (let i = 0; i < 256; i++) INV_SBOX[SBOX[i]] = i;
+
+function gmul(a, b) {
+  let r = 0;
+  while (b) { if (b & 1) r ^= a; a = ((a << 1) ^ (a & 0x80 ? 0x1b : 0)) & 0xff; b >>= 1; }
+  return r;
+}
+
+function aesExpandKey(key) {
+  const rk = new Uint8Array(176);
+  rk.set(key);
+  const rcon = [0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80,0x1b,0x36];
+  for (let i = 4; i < 44; i++) {
+    let t0 = rk[(i - 1) * 4], t1 = rk[(i - 1) * 4 + 1], t2 = rk[(i - 1) * 4 + 2], t3 = rk[(i - 1) * 4 + 3];
+    if (i % 4 === 0) {
+      const o = t0;
+      t0 = SBOX[t1] ^ rcon[i / 4 - 1];
+      t1 = SBOX[t2]; t2 = SBOX[t3]; t3 = SBOX[o];
+    }
+    rk[i * 4]     = rk[(i - 4) * 4]     ^ t0;
+    rk[i * 4 + 1] = rk[(i - 4) * 4 + 1] ^ t1;
+    rk[i * 4 + 2] = rk[(i - 4) * 4 + 2] ^ t2;
+    rk[i * 4 + 3] = rk[(i - 4) * 4 + 3] ^ t3;
+  }
+  return rk;
+}
+
+function aesDecryptEcb(key, data) {
+  const rk = aesExpandKey(key);
+  const s = new Uint8Array(16), t = new Uint8Array(16);
+  for (let blk = 0; blk + 16 <= data.length; blk += 16) {
+    for (let i = 0; i < 16; i++) s[i] = data[blk + i] ^ rk[160 + i];
+    for (let round = 9; round >= 0; round--) {
+      for (let c = 0; c < 4; c++)
+        for (let r = 0; r < 4; r++)
+          t[c * 4 + r] = INV_SBOX[s[((c - r) & 3) * 4 + r]];
+      for (let i = 0; i < 16; i++) t[i] ^= rk[round * 16 + i];
+      if (round === 0) { for (let i = 0; i < 16; i++) s[i] = t[i]; break; }
+      for (let c = 0; c < 4; c++) {
+        const a0 = t[c * 4], a1 = t[c * 4 + 1], a2 = t[c * 4 + 2], a3 = t[c * 4 + 3];
+        s[c * 4]     = gmul(a0,14) ^ gmul(a1,11) ^ gmul(a2,13) ^ gmul(a3,9);
+        s[c * 4 + 1] = gmul(a0,9)  ^ gmul(a1,14) ^ gmul(a2,11) ^ gmul(a3,13);
+        s[c * 4 + 2] = gmul(a0,13) ^ gmul(a1,9)  ^ gmul(a2,14) ^ gmul(a3,11);
+        s[c * 4 + 3] = gmul(a0,11) ^ gmul(a1,13) ^ gmul(a2,9)  ^ gmul(a3,14);
+      }
+    }
+    data.set(s, blk);
+  }
+  return data;
+}
+
+function unpad(data) {           /* 返回去填充后的长度 */
+  const n = data[data.length - 1];
+  return (n >= 1 && n <= 16 && n <= data.length) ? data.length - n : data.length;
+}
+
+/* ---------- 常量 ---------- */
+const CORE_KEY = Uint8Array.from([0x68,0x7a,0x48,0x52,0x41,0x6d,0x73,0x6f,0x35,0x6b,0x49,0x6e,0x62,0x61,0x78,0x57]);
+const META_KEY = Uint8Array.from([0x23,0x31,0x34,0x6c,0x6a,0x6b,0x5f,0x21,0x5c,0x5d,0x26,0x30,0x55,0x3c,0x27,0x28]);
+const MAGIC = 'CTENFDAM';
+
+const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
+
+/* ---------- keybox：RC4-KSA + 一次映射，周期 256 ---------- */
+function buildKeybox(key) {
+  const S = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) S[i] = i;
+  let j = 0;
+  for (let i = 0; i < 256; i++) {
+    j = (S[i] + j + key[i % key.length]) & 0xff;
+    const t = S[i]; S[i] = S[j]; S[j] = t;
+  }
+  const kb = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) {
+    const a = (i + 1) & 0xff, b = S[a];
+    kb[i] = S[(b + a) & 0xff];
+  }
+  return kb;
+}
+
+/* ---------- 流式异或：32 位字 + 64 路展开 ---------- */
+function xorChunk(u8, kb, k32, start) {
+  const n = u8.length;
+  let i = 0, phase = start & 255;
+  while (phase && i < n) { u8[i++] ^= kb[phase]; phase = (phase + 1) & 255; }
+  const rem = n - i;
+  const full = rem & ~255;
+  if (full) {
+    const u32v = new Uint32Array(u8.buffer, u8.byteOffset + i, full >> 2);
+    const words = u32v.length;
+    let w = 0;
+    for (; w + 64 <= words; w += 64) {
+      for (let k = 0; k < 64; k++) u32v[w + k] ^= k32[k];
+    }
+    for (; w < words; w++) u32v[w] ^= k32[w & 63];
+  }
+  for (let j = i + full; j < n; j++) u8[j] ^= kb[j - i - full];
+}
+
+/* ---------- 解析 NCM 头 ---------- */
+function b64ToBytes(str) {
+  const bin = atob(str);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function looksAudio(h, p) {
+  if (p + 4 > h.length) return -2;
+  const a = h[p], b = h[p + 1], c = h[p + 2], d = h[p + 3];
+  const is = (s) => a === s.charCodeAt(0) && b === s.charCodeAt(1) && c === s.charCodeAt(2) && d === s.charCodeAt(3);
+  if (is('fLaC') || is('OggS') || is('RIFF') || (a === 0x49 && b === 0x44 && c === 0x33)) return 3;
+  if (a === 0xff && (b & 0xe0) === 0xe0) return 3;
+  if (h[p + 4] === 0x66 && h[p + 5] === 0x74 && h[p + 6] === 0x79 && h[p + 7] === 0x70) return 3;
+  if ((a === 0xff && b === 0xd8) || (a === 0x89 && b === 0x50) || (!a && !b && !c && !d)) return -1;
+  return 0;
+}
+
+function parseNcm(buf, fileSize) {
+  const head = buf;
+  for (let i = 0; i < 8; i++) if (head[i] !== MAGIC.charCodeAt(i)) return { ok: false, error: '不是有效的 NCM 文件' };
+
+  let off = 10;
+  if (off + 4 > head.length) return { ok: false, need: off + 64 };
+  const keyLen = u32(head, off); off += 4;
+  if (!keyLen || keyLen > 1024) return { ok: false, error: 'key 长度异常' };
+  if (off + keyLen + 4 > head.length) return { ok: false, need: off + keyLen + 64 };
+
+  const keyBlob = head.slice(off, off + keyLen);
+  for (let i = 0; i < keyBlob.length; i++) keyBlob[i] ^= 0x64;
+  aesDecryptEcb(CORE_KEY, keyBlob);
+  const kplain = unpad(keyBlob);
+  if (kplain <= 17) return { ok: false, error: '密钥解密失败' };
+  const kb = buildKeybox(keyBlob.subarray(17, kplain));
+
+  off += keyLen;
+  if (off + 4 > head.length) return { ok: false, need: off + 64 };
+  const metaLen = u32(head, off); off += 4;
+  if (metaLen > (16 << 20)) return { ok: false, error: '元数据异常' };
+  if (metaLen && off + metaLen > head.length) return { ok: false, need: off + metaLen + 16 };
+
+  let meta = {};
+  if (metaLen) {
+    const blob = head.slice(off, off + metaLen);
+    for (let i = 0; i < blob.length; i++) blob[i] ^= 0x63;
+    let prefix = 22;
+    for (let i = 0; i < Math.min(blob.length, 40); i++) if (blob[i] === 0x3a) { prefix = i + 1; break; }
+    let bin = '';
+    for (let i = prefix; i < blob.length; i++) bin += String.fromCharCode(blob[i]);
+    try {
+      const dec = b64ToBytes(bin);
+      aesDecryptEcb(META_KEY, dec);
+      const plainLen = unpad(dec);
+      let start = 0;
+      for (let i = 0; i < Math.min(plainLen, 16); i++) if (dec[i] === 0x3a) { start = i + 1; break; }
+      const text = new TextDecoder().decode(dec.subarray(start, plainLen));
+      meta = JSON.parse(text);
+      if (meta && meta.mainMusic) meta = meta.mainMusic;
+    } catch (e) { meta = {}; }
+    off += metaLen;
+  }
+
+  if (off + 13 > head.length) return { ok: false, need: off + 64 };
+
+  const ats = [5, 4, 9];
+  let best = null;
+  for (const at of ats) {
+    if (off + at + 4 > head.length) continue;
+    const img = u32(head, off + at);
+    const aoff = off + 13 + img;
+    if (aoff > fileSize) continue;
+    if (aoff + 8 > head.length) continue;
+    const probe = head.slice(aoff, aoff + 8);
+    xorChunk(probe, kb, buildK32(kb), 0);
+    const score = looksAudio(probe, 0);
+    if (!best || score > best.score || (score === best.score && at === 5)) {
+      best = { score, at, img, aoff };
+    }
+  }
+  if (!best) return { ok: false, need: Math.min(fileSize, off + (1 << 20)) };
+
+  const imageLen = best.img;
+  if (imageLen && imageLen < (32 << 20) && off + 13 + imageLen > head.length) {
+    return { ok: false, need: off + 13 + imageLen + 16 };
+  }
+  const cover = imageLen ? head.slice(off + 13, off + 13 + imageLen) : new Uint8Array(0);
+
+  const title = typeof meta.musicName === 'string' ? meta.musicName : '';
+  const album = typeof meta.album === 'string' ? meta.album : '';
+  let artist = '';
+  if (Array.isArray(meta.artist)) {
+    const names = [];
+    for (const a of meta.artist) {
+      if (Array.isArray(a) && typeof a[0] === 'string') names.push(a[0]);
+      else if (typeof a === 'string') names.push(a);
+    }
+    artist = names.join(', ');
+  }
+
+  const headBytes = head.slice(best.aoff, Math.min(best.aoff + 8, head.length));
+  xorChunk(headBytes, kb, buildK32(kb), 0);
+
+  return {
+    ok: true,
+    keybox: kb,
+    audioOff: best.aoff,
+    audioLen: fileSize - best.aoff,
+    cover,
+    title, artist, album,
+    fmtHint: typeof meta.format === 'string' ? meta.format.toLowerCase() : '',
+    head: headBytes,
+  };
+}
+
+function buildK32(kb) {
+  const k = new Uint32Array(64);
+  for (let i = 0; i < 64; i++)
+    k[i] = kb[i * 4] | (kb[i * 4 + 1] << 8) | (kb[i * 4 + 2] << 16) | (kb[i * 4 + 3] << 24);
+  return k;
+}
+
+function detectFormat(info) {
+  const h = info.head;
+  const eq = (s) => { for (let i = 0; i < s.length; i++) if (h[i] !== s.charCodeAt(i)) return false; return true; };
+  if (eq('fLaC')) return 'flac';
+  if (eq('OggS')) return 'ogg';
+  if (eq('RIFF')) return 'wav';
+  if (h[4] === 0x66 && h[5] === 0x74 && h[6] === 0x79 && h[7] === 0x70) return 'm4a';
+  if (h[0] === 0x49 && h[1] === 0x44 && h[2] === 0x33) return 'mp3';
+  if (h[0] === 0xff && (h[1] & 0xe0) === 0xe0) return 'mp3';
+  return info.fmtHint || 'bin';
+}
+
+/* ---------- 标签构造（与 C 版本逐字节一致） ---------- */
+function utf16le(str) {
+  const out = new Uint8Array(str.length * 4 + 4);
+  let o = 0;
+  for (const ch of str) {
+    const cp = ch.codePointAt(0);
+    if (cp >= 0x10000) {
+      const v = cp - 0x10000, hi = 0xd800 + (v >> 10), lo = 0xdc00 + (v & 0x3ff);
+      out[o++] = hi & 0xff; out[o++] = hi >> 8;
+      out[o++] = lo & 0xff; out[o++] = lo >> 8;
+    } else {
+      out[o++] = cp & 0xff; out[o++] = cp >> 8;
+    }
+  }
+  return out.subarray(0, o);
+}
+
+function textFrame(id, text) {
+  const u16 = utf16le(text);
+  const payload = 1 + 2 + u16.length + 2;
+  const f = new Uint8Array(10 + payload);
+  for (let i = 0; i < 4; i++) f[i] = id.charCodeAt(i);
+  f[4] = payload >>> 24; f[5] = (payload >> 16) & 0xff; f[6] = (payload >> 8) & 0xff; f[7] = payload & 0xff;
+  f[8] = f[9] = 0;
+  f[10] = 1; f[11] = 0xff; f[12] = 0xfe;
+  f.set(u16, 13);
+  return f;
+}
+
+function buildMp3Tag(info, withCover) {
+  const title = info.title || '', artist = info.artist || '', album = info.album || '';
+  const cover = withCover ? info.cover : null;
+  let img = cover && cover.length ? cover : null;
+  let mime = '';
+  if (img) {
+    if (img[0] === 0xff && img[1] === 0xd8) mime = 'image/jpeg';
+    else if (img[0] === 0x89 && img[1] === 0x50) mime = 'image/png';
+    else img = null;
+  }
+  if (!title && !artist && !album && !img) return null;
+
+  const parts = [];
+  if (title) parts.push(textFrame('TIT2', title));
+  if (artist) parts.push(textFrame('TPE1', artist));
+  if (album) parts.push(textFrame('TALB', album));
+  if (img) {
+    const m = mime.length;
+    const payload = 1 + m + 1 + 1 + 1 + img.length;
+    const f = new Uint8Array(10 + payload);
+    f.set([0x41, 0x50, 0x49, 0x43], 0);
+    f[4] = payload >>> 24; f[5] = (payload >> 16) & 0xff; f[6] = (payload >> 8) & 0xff; f[7] = payload & 0xff;
+    let p = 10;
+    f[p++] = 0;
+    for (let i = 0; i < m; i++) f[p++] = mime.charCodeAt(i);
+    f[p++] = 0; f[p++] = 3; f[p++] = 0;
+    f.set(img, p);
+    parts.push(f);
+  }
+  let len = 10;
+  for (const p of parts) len += p.length;
+  const out = new Uint8Array(len);
+  out[0] = 0x49; out[1] = 0x44; out[2] = 0x33; out[3] = 3; out[4] = 0; out[5] = 0;
+  const size = len - 10;
+  out[6] = (size >> 21) & 0x7f; out[7] = (size >> 14) & 0x7f; out[8] = (size >> 7) & 0x7f; out[9] = size & 0x7f;
+  let o = 10;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+
+function u32le(v) { return [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >> 24) & 0xff]; }
+
+function buildFlacHeader(info, withCover, blocks) {
+  /* blocks: [{type, data}] 除 1/4/6 之外的既有块 */
+  const parts = [];
+  const magic = new Uint8Array([0x66, 0x4c, 0x61, 0x43]);
+  parts.push(magic);
+
+  const pushBlock = (last, type, data) => {
+    const h = new Uint8Array([(last ? 0x80 : 0) | (type & 0x7f),
+      (data.length >> 16) & 0xff, (data.length >> 8) & 0xff, data.length & 0xff]);
+    parts.push(h);
+    if (data.length) parts.push(data);
+  };
+
+  for (const b of blocks) pushBlock(false, b.type, b.data);
+
+  /* VorbisComment */
+  const vendor = 'ncm2mp3';
+  const kvs = [];
+  if (info.title) kvs.push('TITLE=' + info.title);
+  if (info.artist) kvs.push('ARTIST=' + info.artist);
+  if (info.album) kvs.push('ALBUM=' + info.album);
+  let vcLen = 4 + vendor.length + 4;
+  const enc = new TextEncoder();
+  const kvb = kvs.map((s) => enc.encode(s));
+  for (const b of kvb) vcLen += 4 + b.length;
+  const vc = new Uint8Array(vcLen);
+  let p = 0;
+  vc.set(u32le(vendor.length), p); p += 4;
+  vc.set(enc.encode(vendor), p); p += vendor.length;
+  vc.set(u32le(kvb.length), p); p += 4;
+  for (const b of kvb) { vc.set(u32le(b.length), p); p += 4; vc.set(b, p); p += b.length; }
+
+  let pic = null;
+  if (withCover && info.cover && info.cover.length) {
+    const img = info.cover;
+    const mime = (img[0] === 0x89 && img[1] === 0x50) ? 'image/png' : 'image/jpeg';
+    const m = enc.encode(mime);
+    pic = new Uint8Array(4 + 4 + m.length + 4 + 16 + 4 + img.length);
+    let q = 0;
+    pic.set(u32le(3), q); q += 4;
+    pic.set(u32le(m.length), q); q += 4; pic.set(m, q); q += m.length;
+    pic.set(u32le(0), q); q += 4;
+    pic.set(u32le(0), q); q += 4;
+    pic.set(u32le(0), q); q += 4;
+    pic.set(u32le(0), q); q += 4;
+    pic.set(u32le(0), q); q += 4;
+    pic.set(u32le(img.length), q); q += 4;
+    pic.set(img, q);
+  }
+
+  if (pic) { pushBlock(false, 4, vc); pushBlock(true, 6, pic); }
+  else pushBlock(true, 4, vc);
+
+  let total = 0;
+  for (const p of parts) total += p.length;
+  const out = new Uint8Array(total);
+  let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+
+function sanitize(name) {
+  let s = name.replace(/[\x00-\x1f\/\\:*?"<>|]/g, '_').replace(/[ .]+$/, '');
+  return s || 'output';
+}
+
+/* ---------- 文件读取 ---------- */
+function readSlice(file, start, len) {
+  return file.slice(start, start + len).arrayBuffer().then((ab) => new Uint8Array(ab));
+}
+
+async function decryptRange(file, info, k32, rel, len) {
+  const buf = await readSlice(file, info.audioOff + rel, len);
+  xorChunk(buf, info.keybox, k32, rel);
+  return buf;
+}
+
+/* ---------- 主流程：流式解密 + 标签 ---------- */
+async function convertFile(file, opts, emit) {
+  const t0 = performance.now();
+  const size = file.size;
+  let headLen = Math.min(size, 1 << 20);
+  let head = await readSlice(file, 0, headLen);
+  let info = parseNcm(head, size);
+
+  for (let guard = 0; !info.ok && info.need && info.need > headLen && guard < 4; guard++) {
+    headLen = Math.min(size, Math.min(info.need + 4096, 64 << 20));
+    head = await readSlice(file, 0, headLen);
+    info = parseNcm(head, size);
+  }
+  if (!info.ok) throw new Error(info.error || '无法解析');
+
+  const fmt = detectFormat(info);
+  const k32 = buildK32(info.keybox);
+  const audioLen = info.audioLen;
+  emit({ type: 'parsed', title: info.title, artist: info.artist, album: info.album, fmt, size });
+
+  /* 解密头部若干字节，用于定位 ID3 / FLAC 元数据 */
+  let headBuf = new Uint8Array(0);
+  const ensure = async (n) => {
+    n = Math.min(n, audioLen);
+    if (headBuf.length >= n) return;
+    const target = Math.min(audioLen, Math.max(n, headBuf.length + (1 << 20)));
+    const more = await decryptRange(file, info, k32, headBuf.length, target - headBuf.length);
+    const merged = new Uint8Array(headBuf.length + more.length);
+    merged.set(headBuf); merged.set(more, headBuf.length);
+    headBuf = merged;
+  };
+  await ensure(Math.min(audioLen, 1 << 20));
+
+  let skip = 0, trim = 0, tag = new Uint8Array(0);
+
+  if (opts.tags) {
+    if (fmt === 'mp3') {
+      let id3 = 0;
+      if (headBuf.length >= 10 && headBuf[0] === 0x49 && headBuf[1] === 0x44 && headBuf[2] === 0x33) {
+        const s = ((headBuf[6] & 0x7f) << 21) | ((headBuf[7] & 0x7f) << 14) | ((headBuf[8] & 0x7f) << 7) | (headBuf[9] & 0x7f);
+        id3 = 10 + s + ((headBuf[5] & 0x10) ? 10 : 0);
+      }
+      const t = buildMp3Tag(info, opts.cover);
+      if (t) {
+        tag = t;
+        skip = Math.min(id3, audioLen);
+        if (audioLen >= 128) {
+          const rel = audioLen - 128;
+          const tail = await decryptRange(file, info, k32, rel, 128);
+          if (tail[0] === 0x54 && tail[1] === 0x41 && tail[2] === 0x47) trim = 128;
+        }
+      }
+    } else if (fmt === 'flac') {
+      /* 解析元数据块，必要时继续读取 */
+      await ensure(Math.min(audioLen, 4 << 20));
+      let p = 4, done = false, guard = 0;
+      const blocks = [];
+      while (!done && guard++ < 128) {
+        if (p + 4 > headBuf.length) { await ensure(p + (1 << 20)); continue; }
+        const h = headBuf[p], last = h & 0x80, type = h & 0x7f;
+        const blen = (headBuf[p + 1] << 16) | (headBuf[p + 2] << 8) | headBuf[p + 3];
+        if (blen > (32 << 20)) throw new Error('FLAC 元数据异常');
+        if (p + 4 + blen > headBuf.length) { await ensure(p + 4 + blen); continue; }
+        if (type !== 1 && type !== 4 && type !== 6) {
+          blocks.push({ type, data: headBuf.slice(p + 4, p + 4 + blen) });
+        }
+        p += 4 + blen;
+        if (last) done = true;
+      }
+      if (info.title || info.artist || info.album || info.cover.length) {
+        tag = buildFlacHeader(info, opts.cover, blocks);
+        skip = p;
+      }
+    }
+  }
+
+  const wantTag = tag.length > 0;
+  const outLen = (wantTag ? tag.length : 0) + Math.max(0, audioLen - skip - trim);
+  const out = new Uint8Array(outLen);
+  if (wantTag) out.set(tag, 0);
+  let outPos = wantTag ? tag.length : 0;
+
+  const stopRel = audioLen - trim;
+  const feed = (buf, rel) => {
+    if (rel + buf.length <= skip) return;
+    const from = Math.max(0, skip - rel);
+    const to = Math.min(buf.length, stopRel - rel);
+    if (to > from) { out.set(buf.subarray(from, to), outPos); outPos += to - from; }
+  };
+
+  /* 已解密的头部先写入 */
+  let pos = headBuf.length;
+  feed(headBuf, 0);
+
+  const CHUNK = 2 << 20;
+  let lastTick = t0;
+  while (pos < stopRel) {
+    const n = Math.min(CHUNK, stopRel - pos);
+    const buf = await decryptRange(file, info, k32, pos, n);
+    feed(buf, pos);
+    pos += n;
+    const now = performance.now();
+    if (now - lastTick > 90 || pos >= stopRel) {
+      lastTick = now;
+      emit({ type: 'progress', done: Math.min(pos, stopRel), total: stopRel });
+    }
+  }
+
+  const name = (info.title
+    ? (info.artist ? info.artist + ' - ' + info.title : info.title)
+    : file.name.replace(/\.[^.]+$/, '')) + '.' + fmt;
+  const ms = performance.now() - t0;
+  emit({ type: 'progress', done: stopRel, total: stopRel });
+  return { buffer: out.buffer, name: sanitize(name), mime: fmt === 'mp3' ? 'audio/mpeg' : 'audio/flac', ms, fmt };
+}
+
+/* ---------- Worker 消息泵 ---------- */
+const queue = [];
+let busy = false;
+
+self.onmessage = async (e) => {
+  const msg = e.data;
+  if (msg.type === 'add') {
+    queue.push(msg);
+    if (!busy) pump();
+  }
+};
+
+async function pump() {
+  if (busy) return;
+  busy = true;
+  while (queue.length) {
+    const job = queue.shift();
+    try {
+      const res = await convertFile(job.file, job.opts, (m) => self.postMessage({ id: job.id, ...m }));
+      self.postMessage({ id: job.id, type: 'done', ...res }, [res.buffer]);
+    } catch (err) {
+      self.postMessage({ id: job.id, type: 'error', message: (err && err.message) || String(err) });
+    }
+  }
+  busy = false;
+}
+/* END CORE */
+</script>
+
+<!-- ===================== 界面逻辑 ===================== -->
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const list = $('list'), pick = $('pick'), drop = $('drop');
+  const workerSrc = document.getElementById('worker-src').textContent;
+  const bridge = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.ncmSave) || null;
+
+  /* ---------- 运行器：优先 Web Worker，不可用（如 file:// 下的 WebKit）则同线程执行 ---------- */
+  let onMessage = null;
+  let sendJob = null;
+  try {
+    if (location.protocol === 'file:') throw new Error('file:// 下改用同线程运行器');
+    const w = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' })));
+    w.onmessage = (e) => onMessage && onMessage(e.data);
+    sendJob = (m) => w.postMessage(m);
+  } catch (err) {
+    const shim = { postMessage: (m) => setTimeout(() => onMessage && onMessage(m), 0) };
+    new Function('self', 'performance', 'atob', 'TextDecoder', 'TextEncoder', workerSrc)(
+      shim, performance, atob, TextDecoder, TextEncoder);
+    sendJob = (m) => { if (shim.onmessage) shim.onmessage({ data: m }); };
+  }
+
+  /* ---------- 原生保存桥 ---------- */
+  let pendingSave = null, saveError = null;
+  window.__ncmSaveResult = (r) => {
+    if (pendingSave) { const p = pendingSave; pendingSave = null; p(r); }
+    else if (r && r.ok === false) { saveError = r.error; }
+  };
+  const bridgeCall = (msg) => new Promise((res) => { pendingSave = res; bridge.postMessage(msg); });
+
+  const blobToB64 = (b) => new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => { const s = String(fr.result); res(s.slice(s.indexOf(',') + 1)); };
+    fr.onerror = () => rej(fr.error);
+    fr.readAsDataURL(b);
+  });
+
+  async function saveViaBridge(blob, name, onProgress) {
+    saveError = null;
+    const started = await bridgeCall({ op: 'begin', name, size: blob.size });
+    if (!started || !started.ok) throw new Error((started && started.error) || '无法创建文件');
+    const CH = 1 << 20;
+    for (let off = 0; off < blob.size; off += CH) {
+      if (saveError) break;
+      const b64 = await blobToB64(blob.slice(off, off + CH));
+      bridge.postMessage({ op: 'chunk', data: b64 });
+      if (onProgress) onProgress(Math.min(blob.size, off + CH), blob.size);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    if (saveError) throw new Error(saveError);
+    const res = await bridgeCall({ op: 'end' });
+    if (!res || !res.ok) throw new Error((res && res.error) || '保存失败');
+    window.__lastSavedPath = res.path;
+    window.__lastSavedName = name;
+    return res.path;
+  }
+
+  /* ---------- 状态 ---------- */
+  const jobs = new Map();
+  let seq = 0, doneCount = 0, t0 = 0, bytesDone = 0;
+
+  const fmtSize = (n) => n < 1024 ? n + ' B'
+    : n < 1048576 ? (n / 1024).toFixed(1) + ' KB'
+    : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MB'
+    : (n / 1073741824).toFixed(2) + ' GB';
+
+  function stat() {
+    $('s-count').textContent = jobs.size;
+    let total = 0;
+    for (const j of jobs.values()) total += j.file.size;
+    $('s-size').textContent = fmtSize(total);
+    $('all').disabled = !doneCount;
+    $('clear').disabled = !jobs.size;
+  }
+
+  function row(job) {
+    const li = document.createElement('li');
+    li.innerHTML =
+      '<div class="badge">NCM</div>' +
+      '<div class="meta">' +
+        '<div class="name"></div>' +
+        '<div class="path"></div>' +
+        '<div class="prog"><i></i></div>' +
+      '</div>' +
+      '<div class="right"><span class="status">等待</span></div>';
+    li.querySelector('.name').textContent = job.file.name;
+    li.querySelector('.path').textContent = fmtSize(job.file.size);
+    return li;
+  }
+
+  function handleFiles(files) {
+    const list0 = [...files].filter((f) => /\.ncm$/i.test(f.name) || f.type === 'application/octet-stream');
+    if (!list0.length) return;
+    if (!t0) t0 = performance.now();
+    for (const file of list0) {
+      const id = ++seq;
+      const job = { id, file };
+      job.el = row(job);
+      jobs.set(id, job);
+      list.appendChild(job.el);
+      sendJob({ type: 'add', id, file, opts: { tags: true, cover: true } });
+    }
+    stat();
+  }
+
+  function updateSpeed(extra) {
+    if (!t0) return;
+    const dt = (performance.now() - t0) / 1000;
+    const bytes = bytesDone + (extra || 0);
+    $('s-speed').textContent = dt > 0.08 && bytes > 0 ? (bytes / 1048576 / dt).toFixed(0) + ' MB/s' : '—';
+    $('s-time').textContent = dt.toFixed(1) + ' s';
+  }
+
+  /* ---------- 保存（应用内走原生桥，浏览器内走 blob 下载） ---------- */
+  async function downloadJob(job) {
+    if (!job.blob) return;
+    const right = job.el.querySelector('.right');
+    const statusEl = right.querySelector('.status');
+    const btn = right.querySelector('button.dl');
+
+    if (!bridge) {
+      const a = document.createElement('a');
+      a.href = job.url; a.download = job.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      return;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = '保存中'; }
+    try {
+      const p = await saveViaBridge(job.blob, job.name, (d, t) => {
+        statusEl.className = 'status';
+        statusEl.textContent = '保存 ' + Math.round((d / t) * 100) + '%';
+      });
+      statusEl.className = 'status ok';
+      statusEl.textContent = '已保存';
+      if (btn) {
+        btn.textContent = '显示';
+        btn.disabled = false;
+        btn.onclick = () => bridge.postMessage({ op: 'reveal', path: p });
+      }
+      job.saved = p;
+      job.el.querySelector('.path').textContent = p.replace(/^.*\/Downloads\//, '下载/');
+    } catch (e) {
+      statusEl.className = 'status err';
+      statusEl.textContent = e.message;
+      if (btn) { btn.disabled = false; btn.textContent = '重试'; }
+    }
+  }
+
+  function onDone(m) {
+    const job = jobs.get(m.id);
+    if (!job) return;
+    const el = job.el;
+    const barEl = el.querySelector('.prog i');
+    const statusEl = el.querySelector('.status');
+    const right = el.querySelector('.right');
+
+    const blob = new Blob([m.buffer], { type: m.mime });
+    job.blob = blob; job.name = m.name; job.size = blob.size;
+    barEl.style.width = '100%';
+    statusEl.className = 'status ok';
+    statusEl.textContent = fmtSize(blob.size);
+
+    if (bridge) {
+      const btn = document.createElement('button');
+      btn.className = 'dl';
+      btn.textContent = '下载';
+      btn.onclick = () => downloadJob(job);
+      right.appendChild(btn);
+    } else {
+      job.url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = job.url;
+      a.download = m.name;
+      a.textContent = '下载';
+      a.onclick = () => { bytesDone += blob.size; updateSpeed(); };
+      right.appendChild(a);
+    }
+
+    doneCount++;
+    bytesDone += blob.size;
+    updateSpeed();
+    stat();
+  }
+
+  (function bind() {
+    onMessage = (m) => {
+      const job = jobs.get(m.id);
+      if (!job) return;
+      const el = job.el;
+      const barEl = el.querySelector('.prog i');
+      const statusEl = el.querySelector('.status');
+
+      if (m.type === 'parsed') {
+        el.querySelector('.badge').textContent = m.fmt.toUpperCase();
+        el.querySelector('.name').textContent =
+          m.title ? ((m.artist ? m.artist + ' - ' : '') + m.title) : job.file.name;
+        const bits = [];
+        if (m.album) bits.push(m.album);
+        bits.push(fmtSize(m.size));
+        el.querySelector('.path').textContent = bits.join(' · ');
+        statusEl.textContent = '解密中';
+        job.fmt = m.fmt;
+      } else if (m.type === 'progress') {
+        const pct = m.total ? Math.min(100, (m.done / m.total) * 100) : 100;
+        barEl.style.width = pct.toFixed(1) + '%';
+        statusEl.textContent = pct.toFixed(0) + '%';
+        updateSpeed(m.done);
+      } else if (m.type === 'done') {
+        onDone(m);
+      } else if (m.type === 'error') {
+        barEl.style.width = '100%';
+        barEl.style.background = 'var(--err)';
+        statusEl.className = 'status err';
+        statusEl.textContent = m.message;
+      }
+    };
+  })();
+
+  /* ---------- 交互 ---------- */
+  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('drag'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+  drop.addEventListener('drop', (e) => {
+    e.preventDefault(); drop.classList.remove('drag');
+    handleFiles(e.dataTransfer.files);
+  });
+  pick.addEventListener('change', () => { handleFiles(pick.files); pick.value = ''; });
+
+  window.__ncmAddFiles = (files) => handleFiles(files);
+
+  $('all').onclick = async () => {
+    if (!bridge) {
+      for (const j of jobs.values()) {
+        if (!j.url) continue;
+        const a = document.createElement('a');
+        a.href = j.url; a.download = j.name;
+        document.body.appendChild(a); a.click(); a.remove();
+      }
+      return;
+    }
+    for (const j of jobs.values()) {
+      if (j.blob && !j.saved) await downloadJob(j);
+    }
+  };
+  $('clear').onclick = () => {
+    for (const j of jobs.values()) if (j.url) URL.revokeObjectURL(j.url);
+    jobs.clear(); list.innerHTML = '';
+    doneCount = 0; bytesDone = 0; t0 = 0;
+    $('s-speed').textContent = '—'; $('s-time').textContent = '0.0 s';
+    stat();
+  };
+
+  if (bridge) {
+    const pill = document.querySelector('header .pill');
+    if (pill) pill.innerHTML = '<span class="dot"></span> 下载直接写入「下载」文件夹';
+  }
+})();
+</script>
+</body>
+</html>

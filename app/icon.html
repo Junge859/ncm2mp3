@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin:0; padding:0; width:1024px; height:1024px; background:transparent; }
+  #canvas {
+    width:1024px; height:1024px; display:grid; place-items:center;
+    background:transparent;
+  }
+  #squircle {
+    width:880px; height:880px; border-radius:196px;
+    background:
+      radial-gradient(120% 100% at 28% 8%, rgba(255,255,255,.34), rgba(255,255,255,0) 46%),
+      linear-gradient(155deg, #7b6bff 0%, #5b5bd6 42%, #3f37b8 100%);
+    box-shadow:
+      0 34px 70px rgba(30,20,90,.30),
+      0 3px 0 rgba(255,255,255,.28) inset,
+      0 -18px 50px rgba(0,0,0,.18) inset;
+    display:grid; place-items:center;
+  }
+  svg { width:520px; height:520px; display:block; filter:drop-shadow(0 10px 18px rgba(20,10,60,.28)); }
+</style>
+</head>
+<body>
+<div id="canvas">
+  <div id="squircle">
+    <svg viewBox="0 0 1024 1024" fill="none">
+      <!-- 八分音符 -->
+      <g fill="#ffffff">
+        <ellipse cx="404" cy="700" rx="126" ry="96" transform="rotate(-20 404 700)"/>
+        <rect x="502" y="238" width="44" height="470" rx="22"/>
+        <path d="M546 238 C 668 268 748 344 766 452 C 712 372 646 340 546 330 Z"/>
+      </g>
+    </svg>
+  </div>
+</div>
+</body>
+</html>

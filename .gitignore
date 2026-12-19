@@ -1,0 +1,29 @@
+# 构建产物
+build/
+dist/
+*.o
+*.part
+*.part.*
+
+# 测试 / 压测产物
+tests/out/
+tests/out_js/
+tests/out_nt/
+tests/big.ncm
+tests/big.payload
+
+# 本地分析留档（第三方打包产物摘录，不入库）
+research/
+
+# 缓存
+__pycache__/
+*.pyc
+node_modules/
+
+# macOS
+.DS_Store
+
+# 发布附件（本地打包）
+release/
+*.zip
+*.tar.gz
